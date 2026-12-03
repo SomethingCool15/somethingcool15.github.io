@@ -154,15 +154,23 @@ test.describe("your ninja chapter playground", () => {
     expect((await cardData(frame)).grade).toBe("B+");
   });
 
-  test("stat buttons respect the per-stat cap", async ({ page }) => {
+  test("stat buttons respect both of the game's caps", async ({ page }) => {
     await page.goto("/");
     const ninja = page.locator("#ninja");
     await ninja.getByRole("tab", { name: /Shinobi card/ }).click();
-    await ninja.getByRole("button", { name: "Fresh Genin" }).click();
+    // The Chunin preset has spent all 134 points of its cap, with Strength at 30.
+    await ninja.getByRole("button", { name: "Chunin", exact: true }).click();
     const raise = ninja.getByRole("button", { name: "Raise Strength" });
-    for (let i = 0; i < 25; i++) if (await raise.isEnabled()) await raise.click();
-    await expect(ninja.getByTestId("stat-strength")).toHaveText("22"); // Genin: round(89 / 4)
-    await expect(raise).toBeDisabled();
+    await expect(ninja.getByTestId("stat-strength")).toHaveText("30");
+    await expect(raise).toBeDisabled(); // cap 1: the total is spent
+
+    // Free 5 points, then raise Strength to the per-stat cap, round(134 / 4) = 34.
+    const lower = ninja.getByRole("button", { name: "Lower Agility" });
+    for (let i = 0; i < 5; i++) await lower.click();
+    for (let i = 0; i < 4; i++) await raise.click();
+    await expect(ninja.getByTestId("stat-strength")).toHaveText("34");
+    await expect(raise).toBeDisabled(); // cap 2: one stat may not pass a quarter of the cap, though a point is left
+    await expect(ninja.getByText("133 of 134 points spent")).toBeVisible();
   });
 
   test("perk tree: elemental price doubles and Inner Gates locks out", async ({ page }) => {
