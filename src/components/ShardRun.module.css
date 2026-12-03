@@ -1,0 +1,54 @@
+.card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--bg-2), var(--bg));
+  overflow: hidden;
+  box-shadow: 0 30px 80px -40px rgba(0, 0, 0, .8);
+}
+.head {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 14px 18px; border-bottom: 1px solid var(--line);
+  font: 500 12.5px/1 var(--mono); color: var(--muted);
+}
+.live { display: inline-flex; align-items: center; gap: 9px; color: var(--text); }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--pass); animation: pulse 1.6s infinite; }
+.sim { color: var(--dim); }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(139, 226, 140, .5); } 100% { box-shadow: 0 0 0 10px rgba(139, 226, 140, 0); } }
+
+.stats { display: flex; gap: 26px; margin: 0; }
+.stats div { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.stats dt { color: var(--dim); font-size: 11px; letter-spacing: .04em; }
+.stats dd { margin: 0; color: var(--text); font-size: 17px; font-variant-numeric: tabular-nums; }
+.stats .pass { color: var(--pass); }
+.stats .flaky { color: var(--flaky); }
+.stats .fail { color: var(--fail); }
+
+.stage { position: relative; }
+.canvas { width: 100%; height: clamp(250px, 30vw, 330px); cursor: crosshair; touch-action: pan-y; }
+
+.tip {
+  position: absolute; transform: translate(-50%, calc(-100% - 12px)); pointer-events: none; white-space: nowrap;
+  font: 500 12px/1 var(--mono); padding: 8px 10px; border-radius: 8px;
+  background: #0b0c0a; color: var(--text); border: 1px solid var(--line-2);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
+}
+.tip b { color: var(--pass); font-weight: 600; }
+.tip[data-st="flaky"] b, .tip[data-st="retry"] b { color: var(--flaky); }
+.tip[data-st="fail"] b { color: var(--fail); }
+
+.legend {
+  display: flex; gap: 22px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--line);
+  font: 450 12px/1.2 var(--mono); color: var(--dim);
+}
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 7px; height: 7px; border-radius: 50%; }
+.legend i.pass { background: var(--pass); }
+.legend i.flaky { background: var(--flaky); }
+.legend i.fail { background: var(--fail); }
+
+@media (max-width: 640px) {
+  .hideSm { display: none !important; }
+  .stats { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .stats div { align-items: flex-start; justify-content: space-between; }
+  .stats dt { font-size: 10.5px; line-height: 1.3; }
+}
