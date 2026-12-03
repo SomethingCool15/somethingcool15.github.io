@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>Perk card</title><style>
+@font-face { font-family:'PixelUI'; src:url('fonts/PixelifySans.ttf'); font-weight:400 700; }
+html, body { margin:0; padding:0; background:#0b0a0d; overflow-y:auto; overflow-x:hidden; }
+canvas { image-rendering:pixelated; display:block; }
+::-webkit-scrollbar { width: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+</style></head><body>
+<canvas id="card"></canvas>
+<script src="examples.js"></script>
+<script>window.DATA = window.EXAMPLES.perk; window.CARD_RENDER = "renderPerkCard";</script>
+<script src="js/CanvasCard.js"></script>
+<script src="js/PerkCard.js"></script>
+<script src="bridge.js"></script>
+<script>renderPerkCard();</script>
+</body></html>

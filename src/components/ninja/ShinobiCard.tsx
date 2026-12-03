@@ -1,99 +1,69 @@
 "use client";
-// The Shinobi card, rebuilt from Your Ninja Chapter: spend stat points, watch the grade change,
-// and unlock the card effects that grade earns (B: sheen, A: foil and village effects, S: holo and auras).
-import { useEffect, useRef, useState } from "react";
+// Spend stats, earn a grade, unlock card effects, and see the result on Your Ninja Chapter's real Shinobi card
+// (the game's UI/CharacterCard.js, unchanged). The caps, grades and unlock tiers are the game's.
+import { useState } from "react";
 import {
-  BASE_STATS, CARD_FX, RANKS, STATS, TIER_GRADE, VILLAGES, canRaise, fxAllowed, perStatCap, rankGrade, statCap, statGrade, totalSpent,
-  type FxKey, type RankName, type Stat, type Stats, type VillageKey,
+  BASE_STATS, CARD_FRAMES, CARD_FX, CARD_LAYOUTS, FRAME_FX, RANKS, STATS, TIER_GRADE, VILLAGES, canRaise, frameFxAllowed, fxAllowed,
+  perStatCap, rankGrade, statCap, statGrade, totalSpent,
+  type FrameFxKey, type FxKey, type RankName, type Stat, type Stats, type VillageKey,
 } from "@/content/ninja-game";
-import { cssVar, useInView, useLoop, useReducedMotion } from "@/lib/hooks";
-import { ninjaSprite } from "@/lib/pixel";
-import { CARD_H, CARD_W, drawCard, setCardFont, type CardData } from "./cardRender";
+import GameCard from "./GameCard";
 import s from "./Ninja.module.css";
 
-const PRESETS: { name: string; rank: RankName; bonus: number; stats: Stats; fx: FxKey }[] = [
-  { name: "Fresh Genin", rank: "Genin", bonus: 0, stats: { ...BASE_STATS }, fx: "none" },
-  { name: "Chunin", rank: "Chunin", bonus: 0, stats: { strength: 30, agility: 28, endurance: 22, control: 25, speed: 26, stamina: 18 }, fx: "none" },
-  { name: "Jounin", rank: "Jounin", bonus: 0, stats: { strength: 40, agility: 38, endurance: 30, control: 32, speed: 34, stamina: 20 }, fx: "glint" },
-  { name: "Sannin", rank: "Sannin", bonus: 0, stats: { strength: 48, agility: 45, endurance: 38, control: 40, speed: 42, stamina: 26 }, fx: "village" },
-  { name: "S-rank", rank: "Sannin", bonus: 6, stats: { strength: 50, agility: 46, endurance: 40, control: 41, speed: 42, stamina: 26 }, fx: "holo" },
+const PRESETS: { name: string; rank: RankName; bonus: number; stats: Stats; fx: FxKey; frameFx: FrameFxKey }[] = [
+  { name: "Fresh Genin", rank: "Genin", bonus: 0, stats: { ...BASE_STATS }, fx: "none", frameFx: "none" },
+  { name: "Chunin", rank: "Chunin", bonus: 0, stats: { strength: 30, agility: 28, endurance: 22, control: 25, speed: 26, stamina: 18 }, fx: "none", frameFx: "none" },
+  { name: "Jounin", rank: "Jounin", bonus: 0, stats: { strength: 40, agility: 38, endurance: 30, control: 32, speed: 34, stamina: 20 }, fx: "glint", frameFx: "seals" },
+  { name: "Sannin", rank: "Sannin", bonus: 0, stats: { strength: 48, agility: 45, endurance: 38, control: 40, speed: 42, stamina: 26 }, fx: "village", frameFx: "shimmer" },
+  { name: "S-rank", rank: "Sannin", bonus: 6, stats: { strength: 50, agility: 46, endurance: 40, control: 41, speed: 42, stamina: 26 }, fx: "holo", frameFx: "burn" },
 ];
 const LABEL: Record<Stat, string> = { strength: "Strength", agility: "Agility", endurance: "Endurance", control: "Control", speed: "Speed", stamina: "Stamina" };
-const ANIMATED = (fx: FxKey) => fx !== "none";
-const TILTS = (fx: FxKey) => fx === "holo" || fx === "foil";
+const VILLAGE_NAME: Record<VillageKey, string> = { konoha: "Konohagakure", suna: "Sunagakure", kiri: "Kirigakure", missing: "Missing-nin" };
+const URLS = { PORTRAIT_URL: "img/portrait.png", VILLAGE_URL: "", CLAN_URL: "", KANJI_URL: "" };
 
 export default function ShinobiCard({ rank, setRank }: { rank: RankName; setRank: (r: RankName) => void }) {
   const start = PRESETS[4];
   const [stats, setStats] = useState<Stats>(start.stats);
   const [bonus, setBonus] = useState(start.bonus);
-  const [village, setVillage] = useState<VillageKey>("konoha");
+  const [village, setVillage] = useState<VillageKey>("kiri");
   const [fxPick, setFx] = useState<FxKey>(start.fx);
+  const [frameFxPick, setFrameFx] = useState<FrameFxKey>(start.frameFx);
+  const [layout, setLayout] = useState("minimal");
+  const [frame, setFrame] = useState("seal");
 
   const cap = statCap(rank, bonus), spent = totalSpent(stats), grade = rankGrade(spent), oneCap = perStatCap(cap);
-  const fx: FxKey = fxAllowed(fxPick, grade) ? fxPick : "none"; // the game re-checks against the CURRENT grade
-  const data: CardData = {
-    name: "Gustavo", moniker: "The Bug Hunter", clan: "Tomazelli", village, rank, grade,
-    techniques: 4 + Math.round(spent / 10), stats, fx,
+  // the game checks every effect again against the CURRENT grade (card_effect_allowed)
+  const fx: FxKey = fxAllowed(fxPick, grade) ? fxPick : "none";
+  const frameFx: FrameFxKey = frameFxAllowed(frameFxPick, grade) ? frameFxPick : "none";
+  const v = VILLAGES.find((x) => x.key === village)!;
+
+  // the same shape as get_character_card_payload() in UI/CharacterCard.dm
+  const data = {
+    name: "Gustavo", clan: "None", village: VILLAGE_NAME[village], age: "", classname: rank, grade,
+    moniker: "The Bug Hunter", techniques: 4 + Math.round(spent / 10),
+    missions: { S: 1, A: 4, B: 9, C: 15, D: 22 },
+    stats: [["Strength", stats.strength], ["Endurance", stats.endurance], ["Agility", stats.agility], ["Speed", stats.speed], ["Stamina", stats.stamina], ["Control", stats.control]],
+    statCap: cap,
+    style: {
+      layout, frame, ground: "", accent: "", dark: 1, texture: "none", stats: "radar", crop: "bust", psize: "m",
+      show: { clan: 1, village: 1, age: 0, class: 1, rank: 1, moniker: 1, techniques: 1, missions: 1 },
+      emblem: "none", mark: "none", fx: fx === "village" ? v.fx : fx, fxFrame: frameFx,
+    },
   };
 
-  // ---- canvas ----
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const tiltBox = useRef<HTMLDivElement>(null);
-  const sprite = useRef<HTMLCanvasElement | null>(null);
-  const pointer = useRef({ x: 0.5, y: 0.4 });
-  const dataRef = useRef(data);
-  const [wrap, inView] = useInView<HTMLDivElement>("80px");
-  const reduced = useReducedMotion();
-  const [fontReady, setFontReady] = useState(false);
-
-  const paint = (t: number) => {
-    const c = canvas.current?.getContext("2d"); if (!c) return;
-    drawCard(c, dataRef.current, t, pointer.current.x, pointer.current.y, sprite.current ?? undefined);
-  };
-
-  useEffect(() => {
-    const cv = canvas.current!; const dpr = Math.min(devicePixelRatio || 1, 2);
-    cv.width = CARD_W * dpr; cv.height = CARD_H * dpr; cv.getContext("2d")!.setTransform(dpr, 0, 0, dpr, 0, 0);
-    sprite.current = ninjaSprite(0);
-    const family = cssVar("--font-pixel") || "monospace";
-    document.fonts.load(`12px ${family}`).catch(() => {}).finally(() => { setCardFont(family); setFontReady(true); });
-  }, []);
-
-  // redraw when the data changes (and once, still, under reduced motion)
-  useEffect(() => {
-    dataRef.current = data;
-    if (!fontReady) return; // the first paint waits for the pixel font, like the game's cards
-    const id = requestAnimationFrame((t) => paint(reduced ? 1700 : t));
-    return () => cancelAnimationFrame(id);
-  });
-  useLoop(inView && !reduced && ANIMATED(fx), (t) => paint(t));
-
-  const onMove = (e: React.PointerEvent) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    pointer.current = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
-    if (tiltBox.current && TILTS(fx) && !reduced) {
-      tiltBox.current.style.transform = `perspective(900px) rotateX(${(0.5 - pointer.current.y) * 16}deg) rotateY(${(pointer.current.x - 0.5) * 16}deg)`;
-    }
-  };
-  const onLeave = () => { pointer.current = { x: 0.5, y: 0.4 }; if (tiltBox.current) tiltBox.current.style.transform = ""; };
-
-  // ---- controls ----
   const bump = (k: Stat, d: 1 | -1) => setStats((st) => {
     if (d > 0 && !canRaise(st, k, cap)) return st;
     if (d < 0 && st[k] <= BASE_STATS[k]) return st;
     return { ...st, [k]: st[k] + d };
   });
-  const applyPreset = (p: (typeof PRESETS)[number]) => { setStats(p.stats); setBonus(p.bonus); setRank(p.rank); setFx(p.fx); };
-  const vName = VILLAGES.find((v) => v.key === village)!.name;
+  const applyPreset = (p: (typeof PRESETS)[number]) => { setStats(p.stats); setBonus(p.bonus); setRank(p.rank); setFx(p.fx); setFrameFx(p.frameFx); };
+  const fxName = CARD_FX.find((f) => f.key === fx)!.name;
 
   return (
-    <div className={s.cardLayout} ref={wrap}>
-      <div className={s.cardStage}>
-        <div className={s.tilt} ref={tiltBox} onPointerMove={onMove} onPointerLeave={onLeave} data-grade={grade.charAt(0)}>
-          <canvas ref={canvas} className={s.cardCanvas} role="img"
-            aria-label={`Shinobi card for Gustavo of ${vName}, ${rank}, grade ${grade}, effect: ${CARD_FX.find((f) => f.key === fx)!.name}.`} />
-        </div>
-        <p className={s.cardNote}>{TILTS(fx) ? "Move your pointer over the card: the sheen follows it." : "Rendered live on a canvas, like the game’s card."}</p>
+    <div className={s.cardLayout}>
+      <div className={s.cardStage} role="group" aria-label={`Shinobi card for Gustavo of ${v.name}, ${rank}, grade ${grade}, effect: ${fxName}.`}>
+        <GameCard kind="shinobi" data={data} urls={URLS} title={`Shinobi card: grade ${grade}, ${fxName}`} />
+        <p className={s.cardNote}>{fx === "holo" || fx === "foil" ? "Move your pointer over the card: it tilts and the sheen follows." : "The game’s own card script, fed live data."}</p>
       </div>
 
       <div className={s.controls}>
@@ -122,22 +92,39 @@ export default function ShinobiCard({ rank, setRank }: { rank: RankName; setRank
           ))}
         </div>
 
-        <div className={s.field}>
-          <label htmlFor="ninja-rank" className={s.small}>Rank (sets the stat cap)</label>
-          <select id="ninja-rank" className={s.select} value={rank} onChange={(e) => setRank(e.target.value as RankName)}>
-            {RANKS.map((r) => <option key={r.name} value={r.name}>{r.name} · cap {r.cap}</option>)}
-          </select>
+        <div className={s.twoFields}>
+          <div className={s.field}>
+            <label htmlFor="ninja-rank" className={s.small}>Rank (sets the stat cap)</label>
+            <select id="ninja-rank" className={s.select} value={rank} onChange={(e) => setRank(e.target.value as RankName)}>
+              {RANKS.map((r) => <option key={r.name} value={r.name}>{r.name} · cap {r.cap}</option>)}
+            </select>
+          </div>
+          <div className={s.field}>
+            <label htmlFor="ninja-bonus" className={s.small}>Admin stat-cap reward: +{bonus}</label>
+            <input id="ninja-bonus" type="range" min={0} max={30} value={bonus} onChange={(e) => setBonus(+e.target.value)} className={s.range} />
+          </div>
         </div>
-        <div className={s.field}>
-          <label htmlFor="ninja-bonus" className={s.small}>Admin stat-cap reward: +{bonus}</label>
-          <input id="ninja-bonus" type="range" min={0} max={30} value={bonus} onChange={(e) => setBonus(+e.target.value)} className={s.range} />
-          <span className={s.small}>Every rank caps at 224 or less, so an S grade (230) needs this reward. That’s what makes S-rank cards rare.</span>
+        <span className={s.small}>Every rank caps at 224 or less, so an S grade (230) needs an admin’s reward. That’s what makes S-rank cards rare.</span>
+
+        <div className={s.twoFields}>
+          <div className={s.field}>
+            <label htmlFor="ninja-layout" className={s.small}>Layout</label>
+            <select id="ninja-layout" className={s.select} value={layout} onChange={(e) => setLayout(e.target.value)}>
+              {CARD_LAYOUTS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+            </select>
+          </div>
+          <div className={s.field}>
+            <label htmlFor="ninja-frame" className={s.small}>Frame</label>
+            <select id="ninja-frame" className={s.select} value={frame} onChange={(e) => setFrame(e.target.value)}>
+              {CARD_FRAMES.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+            </select>
+          </div>
         </div>
 
         <div className={s.field}>
           <span className={s.small}>Village</span>
           <div className={s.chips} role="group" aria-label="Village">
-            {VILLAGES.map((v) => <button key={v.key} className={s.pill} aria-pressed={village === v.key} onClick={() => setVillage(v.key)}>{v.short}</button>)}
+            {VILLAGES.map((x) => <button key={x.key} className={s.pill} aria-pressed={village === x.key} onClick={() => setVillage(x.key)}>{x.short}</button>)}
           </div>
         </div>
 
@@ -147,9 +134,22 @@ export default function ShinobiCard({ rank, setRank }: { rank: RankName; setRank
             {CARD_FX.map((f) => {
               const ok = fxAllowed(f.key, grade);
               return (
-                <button key={f.key} className={s.fx} aria-pressed={fx === f.key} disabled={!ok} onClick={() => setFx(f.key)}
-                  title={ok ? f.name : `Needs grade ${TIER_GRADE[f.tier]}`}>
-                  <span>{f.key === "village" ? `${f.name}` : f.name}</span>
+                <button key={f.key} className={s.fx} aria-pressed={fx === f.key} disabled={!ok} onClick={() => setFx(f.key)} title={ok ? f.name : `Needs grade ${TIER_GRADE[f.tier]}`}>
+                  <span>{f.key === "village" ? `${f.name} (${v.fx})` : f.name}</span>
+                  {!ok && <small>needs {TIER_GRADE[f.tier]}</small>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className={s.field}>
+          <span className={s.small}>Frame effect</span>
+          <div className={s.fxGrid} role="group" aria-label="Frame effect">
+            {FRAME_FX.map((f) => {
+              const ok = frameFxAllowed(f.key, grade);
+              return (
+                <button key={f.key} className={s.fx} aria-pressed={frameFx === f.key} disabled={!ok} onClick={() => setFrameFx(f.key)} title={ok ? f.name : `Needs grade ${TIER_GRADE[f.tier]}`}>
+                  <span>{f.name}</span>
                   {!ok && <small>needs {TIER_GRADE[f.tier]}</small>}
                 </button>
               );

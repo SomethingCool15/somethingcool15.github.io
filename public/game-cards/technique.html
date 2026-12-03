@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>Technique card</title><style>
+@font-face { font-family:'PixelUI'; src:url('fonts/PixelifySans.ttf'); font-weight:400 700; }
+/* Neutral dark backdrop, not COLOR_BG, so margins outside the card read as outside it; pure white clashed with the scrollbar thumb. */
+html, body { margin:0; padding:0; background:#0b0a0d; overflow-y:auto; overflow-x:hidden; }
+canvas { image-rendering:pixelated; display:block; }
+::-webkit-scrollbar { width: 0; height: 0; display: none; }
+#sb { position:fixed; top:32px; bottom:8px; right:7px; width:5px; z-index:2147483640; pointer-events:none; display:none; }
+#sbt { position:absolute; left:0; width:5px; border-radius:3px; background:#C0392B; opacity:0.55; pointer-events:auto; cursor:pointer; }
+#sbt::before { content:""; position:absolute; left:-5px; right:-5px; top:0; bottom:0; }
+#sbt:hover { opacity:0.9; }
+</style></head><body>
+<canvas id="card"></canvas>
+<div id="sb"><div id="sbt"></div></div>
+<script src="examples.js"></script>
+<script>window.DATA = window.EXAMPLES.technique; window.CARD_RENDER = "renderTechniqueCard";</script>
+<script src="js/CanvasCard.js"></script>
+<script src="js/TechniqueCard.js"></script>
+<script src="js/TechniqueEffects.js"></script>
+<script src="bridge.js"></script>
+<script>renderTechniqueCard();</script>
+</body></html>

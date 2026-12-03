@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // pre-built three.js lab, and its source (a separate Vite project)
     "public/lab/**",
     "lab/**",
+    // Your Ninja Chapter's own card scripts, copied unchanged from the game
+    "public/game-cards/**",
   ]),
 ]);
 

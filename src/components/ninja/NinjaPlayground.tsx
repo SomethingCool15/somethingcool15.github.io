@@ -4,16 +4,20 @@
 import { useRef, useState } from "react";
 import type { RankName } from "@/content/ninja-game";
 import ShinobiCard from "./ShinobiCard";
+import CardGallery from "./CardGallery";
+import CardBuilder from "./CardBuilder";
 import PerkTree from "./PerkTree";
 import s from "./Ninja.module.css";
 
 const TABS = [
-  { id: "card", label: "Shinobi card", hint: "Spend stats, earn a grade, unlock card effects" },
-  { id: "tree", label: "Perk tree", hint: "Buy perks through the game’s purchase rules" },
+  { id: "cards", label: "The real cards", hint: "Drawn by the game’s own card scripts" },
+  { id: "builder", label: "Card builder", hint: "Write a technique or perk, watch it redraw" },
+  { id: "card", label: "Shinobi card", hint: "Spend stats, earn a grade, unlock effects" },
+  { id: "tree", label: "Perk tree", hint: "Buy perks through the game’s rules" },
 ] as const;
 
 export default function NinjaPlayground() {
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("card");
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("cards");
   const [rank, setRank] = useState<RankName>("Sannin");
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -27,7 +31,7 @@ export default function NinjaPlayground() {
     <div className={s.playground}>
       <div className={s.playHead}>
         <h3>Play with it</h3>
-        <p>Two systems from the game, rebuilt for the browser from its source and docs. Same formulas, same unlock rules.</p>
+        <p>These are the game’s real card scripts, running unchanged in your browser and fed the same data the game’s server sends. Build your own card, or play with the stat and perk rules.</p>
       </div>
       <div className={s.tabs} role="tablist" aria-label="Your Ninja Chapter features">
         {TABS.map((t, i) => (
@@ -36,6 +40,12 @@ export default function NinjaPlayground() {
             <b>{t.label}</b><small>{t.hint}</small>
           </button>
         ))}
+      </div>
+      <div role="tabpanel" id="panel-cards" aria-labelledby="tab-cards" hidden={tab !== "cards"} className={s.panel}>
+        <CardGallery />
+      </div>
+      <div role="tabpanel" id="panel-builder" aria-labelledby="tab-builder" hidden={tab !== "builder"} className={s.panel}>
+        {tab === "builder" && <CardBuilder />}
       </div>
       <div role="tabpanel" id="panel-card" aria-labelledby="tab-card" hidden={tab !== "card"} className={s.panel}>
         <ShinobiCard rank={rank} setRank={setRank} />

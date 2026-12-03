@@ -1,6 +1,12 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+// The technique card's clip lives on a third-party host. Tests never depend on someone else's server:
+// requests there get an empty answer, so a slow or blocked CDN can't make a run flaky.
+test.beforeEach(async ({ page }) => {
+  await page.route(/res\.cloudinary\.com/, (route) => route.fulfill({ status: 204, body: "" }));
+});
+
 test.describe("home", () => {
   test("loads without console errors", async ({ page }) => {
     const errors: string[] = [];
@@ -93,23 +99,65 @@ test("the CRT lab is reachable", async ({ page }) => {
 });
 
 test.describe("your ninja chapter playground", () => {
-  test("the S-rank card unlocks holo, and dropping the grade locks it again", async ({ page }) => {
+  const cardData = (frame: import("@playwright/test").Locator) =>
+    frame.evaluate((f: HTMLIFrameElement) => (f.contentWindow as unknown as { DATA: Record<string, unknown> }).DATA);
+
+  test("the three real game cards render from the game's own scripts", async ({ page }) => {
+    await page.goto("/");
+    const panel = page.locator("#panel-cards");
+    await panel.scrollIntoViewIfNeeded();
+    const frames = panel.locator("iframe");
+    await expect(frames).toHaveCount(3);
+    for (const [i, name] of ["Katon: Gouka Mekkyaku", "Yasiu", "Mastery of Body"].entries()) {
+      const canvas = panel.frameLocator("iframe").nth(i).locator("canvas#card");
+      await expect(canvas).toBeVisible();
+      await expect.poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(200);
+      expect((await cardData(frames.nth(i))).name).toBe(name);
+    }
+    // each frame is resized to its card, so nothing is cut off or left empty
+    await expect.poll(() => frames.nth(2).evaluate((f) => f.getBoundingClientRect().height)).toBeLessThan(400);
+  });
+
+  test("the card builder redraws the real card live", async ({ page }) => {
     await page.goto("/");
     const ninja = page.locator("#ninja");
-    await ninja.getByRole("tab", { name: /Shinobi card/ }).scrollIntoViewIfNeeded();
+    await ninja.getByRole("tab", { name: /Card builder/ }).click();
+    const frame = page.locator("#panel-builder iframe");
+    await page.locator("#b-name").fill("Raiton: Portfolio no Jutsu");
+    await page.locator("#b-rank").selectOption("A");
+    await page.locator("#b-el").selectOption("Raiton");
+    await expect.poll(async () => (await cardData(frame)).name).toBe("Raiton: Portfolio no Jutsu");
+    expect(await cardData(frame)).toMatchObject({ rank: "A", element: "Raiton", accentColor: "#F1C40F" });
+
+    await page.locator("#b-vid").fill("javascript:alert(1)");
+    await expect(ninja.getByText(/only accepts a plain http\(s\) link/)).toBeVisible();
+    await expect.poll(async () => (await cardData(frame)).videoUrl).toBe("");
+
+    await ninja.getByRole("button", { name: "Perk", exact: true }).click();
+    await page.locator("#p-name").fill("Iron Will");
+    await expect.poll(async () => (await cardData(page.locator("#panel-builder iframe"))).name).toBe("Iron Will");
+  });
+
+  test("the S-rank Shinobi card unlocks holo, and dropping the grade locks it again", async ({ page }) => {
+    await page.goto("/");
+    const ninja = page.locator("#ninja");
+    await ninja.getByRole("tab", { name: /Shinobi card/ }).click();
+    const frame = page.locator("#panel-card iframe");
     await expect(ninja.getByTestId("grade")).toHaveText("S");
     await expect(ninja.getByRole("button", { name: "Holo sheen" })).toHaveAttribute("aria-pressed", "true");
-    await expect(ninja.getByRole("img", { name: /grade S, effect: Holo sheen/ })).toBeVisible();
+    await expect.poll(async () => ((await cardData(frame)).style as { fx: string }).fx).toBe("holo");
 
     await ninja.getByRole("button", { name: "Jounin", exact: true }).click();
     await expect(ninja.getByTestId("grade")).toHaveText("B+");
     await expect(ninja.getByRole("button", { name: /Holo sheen/ })).toBeDisabled();
-    await expect(ninja.getByRole("img", { name: /effect: Sheen/ })).toBeVisible();
+    await expect.poll(async () => ((await cardData(frame)).style as { fx: string }).fx).toBe("glint");
+    expect((await cardData(frame)).grade).toBe("B+");
   });
 
   test("stat buttons respect the per-stat cap", async ({ page }) => {
     await page.goto("/");
     const ninja = page.locator("#ninja");
+    await ninja.getByRole("tab", { name: /Shinobi card/ }).click();
     await ninja.getByRole("button", { name: "Fresh Genin" }).click();
     const raise = ninja.getByRole("button", { name: "Raise Strength" });
     for (let i = 0; i < 25; i++) if (await raise.isEnabled()) await raise.click();

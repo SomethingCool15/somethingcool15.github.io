@@ -58,7 +58,7 @@ export const VILLAGES = [
   { key: "konoha", name: "Konohagakure", short: "Konoha", kanji: "葉", ink: "#7a3420", tint: "#c46a3c", fx: "leaves" },
   { key: "suna", name: "Sunagakure", short: "Suna", kanji: "砂", ink: "#7a5212", tint: "#d39a3a", fx: "sand" },
   { key: "kiri", name: "Kirigakure", short: "Kiri", kanji: "霧", ink: "#1f4a6e", tint: "#4f86b4", fx: "mist" },
-  { key: "missing", name: "Missing-nin", short: "Missing", kanji: "忍", ink: "#3c3c3c", tint: "#7d7d7d", fx: "stamp" },
+  { key: "missing", name: "Missing-nin", short: "Missing", kanji: "忍", ink: "#3c3c3c", tint: "#7d7d7d", fx: "stamp" }, // CardStyle.js has no palette for it: the default grey
 ] as const;
 export type VillageKey = (typeof VILLAGES)[number]["key"];
 
@@ -76,6 +76,21 @@ export const CARD_FX = [
   { key: "aura_lightning", name: "Lightning aura", tier: 4 },
 ] as const;
 export type FxKey = (typeof CARD_FX)[number]["key"];
+
+/** UI/CardBuilder.dm card_fx_tiers, frame animations. */
+export const FRAME_FX = [
+  { key: "none", name: "None", tier: 0 },
+  { key: "seals", name: "Glowing seals", tier: 2 },
+  { key: "pulse", name: "Pulsing stamp", tier: 3 },
+  { key: "shimmer", name: "Shimmering edge", tier: 3 },
+  { key: "burn", name: "Burning edge", tier: 4 },
+] as const;
+export type FrameFxKey = (typeof FRAME_FX)[number]["key"];
+export const frameFxAllowed = (fx: FrameFxKey, grade: string) => gradeTier(grade) >= FRAME_FX.find((f) => f.key === fx)!.tier;
+
+/** UI/CardStyle.js LAYOUTS and FRAMES (the ones a player can pick). */
+export const CARD_LAYOUTS = [["classic", "Classic"], ["minimal", "Minimal"], ["poster", "Poster"], ["banner", "Wide banner"], ["ledger", "Ledger"], ["bingo", "Bingo book"]] as const;
+export const CARD_FRAMES = [["seal", "Seal tag"], ["plain", "Plain"], ["double", "Double rule"], ["torn", "Torn paper"], ["scroll", "Scroll"]] as const;
 export const TIER_GRADE = ["", "C", "B", "A", "S"];
 
 /** card_effect_allowed(): a grade effect needs the CURRENT grade's tier. */

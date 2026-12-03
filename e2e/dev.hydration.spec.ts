@@ -1,5 +1,11 @@
 import { test, expect } from "@playwright/test";
 
+// The technique card's clip lives on a third-party host. Tests never depend on someone else's server:
+// requests there get an empty answer, so a slow or blocked CDN can't make a run flaky.
+test.beforeEach(async ({ page }) => {
+  await page.route(/res\.cloudinary\.com/, (route) => route.fulfill({ status: 204, body: "" }));
+});
+
 // Hydration mismatches are only reported by the development build, so this
 // spec runs against `next dev` (see the "dev" project in playwright.config.ts).
 test("hydrates without mismatches or console errors", async ({ page }) => {
