@@ -3,35 +3,9 @@
 // falling petals and a ninja on patrol. Drawn at 200×90 art pixels, scaled with nearest-neighbour.
 import { useEffect, useRef } from "react";
 import { useInView, useLoop, useReducedMotion } from "@/lib/hooks";
+import { ninjaSprite } from "@/lib/pixel";
 
 const W = 200, H = 90, GROUND = 74;
-const P: Record<string, string> = {
-  k: "#07080d", N: "#23283a", n: "#3a4160", S: "#f0c29a", R: "#e0484f", m: "#9aa6bd", w: "#f4efe2",
-};
-const BODY = [
-  "................",
-  ".....kkkkkk.....",
-  "....kNNNNNNk....",
-  "...kNNNNNNNNk...",
-  "RRRkmmmmmmmmk...",
-  "..RkNNNSSSSSk...",
-  "...kNNNSkSkSk...",
-  "...kNNNNNNNNk...",
-  "....kNNNNNNk....",
-  "...kkRRRRRRkk...",
-  "..kNNNNNNNNNNk..",
-  "..kNnNNNNNNnNk..",
-  "...kNNNNNNNNk...",
-  "...knnnnnnnnk...",
-];
-const LEGS = [["...kNNk..kNNk...", "...kkkk..kkkk..."], ["....kNNkkNNk....", "....kkkk.kkkk..."]];
-
-function bake(rows: string[], flip = false) {
-  const c = document.createElement("canvas"); c.width = 16; c.height = rows.length;
-  const x = c.getContext("2d")!;
-  rows.forEach((r, j) => [...(flip ? [...r].reverse().join("") : r)].forEach((ch, i) => { if (P[ch]) { x.fillStyle = P[ch]; x.fillRect(i, j, 1, 1); } }));
-  return c;
-}
 const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
 export default function NinjaScene() {
@@ -42,7 +16,7 @@ export default function NinjaScene() {
   const state = useRef({ x: 30, dir: 1, jump: -1, petals: Array.from({ length: 26 }, (_, i) => ({ x: hash(i) * W, y: hash(i + 50) * H, s: 0.4 + hash(i + 9) * 0.6 })) });
 
   useEffect(() => {
-    sprites.current = [0, 1].map((f) => [bake([...BODY, ...LEGS[f]]), bake([...BODY, ...LEGS[f]], true)]);
+    sprites.current = ([0, 1] as const).map((f) => [ninjaSprite(f), ninjaSprite(f, true)]);
     draw(0);
   }, []);
 

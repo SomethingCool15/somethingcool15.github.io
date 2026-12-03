@@ -91,3 +91,48 @@ test("the CRT lab is reachable", async ({ page }) => {
   expect(res?.status()).toBe(200);
   await expect(page.getByRole("link", { name: "← back to the site" })).toBeVisible();
 });
+
+test.describe("your ninja chapter playground", () => {
+  test("the S-rank card unlocks holo, and dropping the grade locks it again", async ({ page }) => {
+    await page.goto("/");
+    const ninja = page.locator("#ninja");
+    await ninja.getByRole("tab", { name: /Shinobi card/ }).scrollIntoViewIfNeeded();
+    await expect(ninja.getByTestId("grade")).toHaveText("S");
+    await expect(ninja.getByRole("button", { name: "Holo sheen" })).toHaveAttribute("aria-pressed", "true");
+    await expect(ninja.getByRole("img", { name: /grade S, effect: Holo sheen/ })).toBeVisible();
+
+    await ninja.getByRole("button", { name: "Jounin", exact: true }).click();
+    await expect(ninja.getByTestId("grade")).toHaveText("B+");
+    await expect(ninja.getByRole("button", { name: /Holo sheen/ })).toBeDisabled();
+    await expect(ninja.getByRole("img", { name: /effect: Sheen/ })).toBeVisible();
+  });
+
+  test("stat buttons respect the per-stat cap", async ({ page }) => {
+    await page.goto("/");
+    const ninja = page.locator("#ninja");
+    await ninja.getByRole("button", { name: "Fresh Genin" }).click();
+    const raise = ninja.getByRole("button", { name: "Raise Strength" });
+    for (let i = 0; i < 25; i++) if (await raise.isEnabled()) await raise.click();
+    await expect(ninja.getByTestId("stat-strength")).toHaveText("22"); // Genin: round(89 / 4)
+    await expect(raise).toBeDisabled();
+  });
+
+  test("perk tree: elemental price doubles and Inner Gates locks out", async ({ page }) => {
+    await page.goto("/");
+    const ninja = page.locator("#ninja");
+    await ninja.getByRole("tab", { name: /Perk tree/ }).click();
+    for (const name of ["Chakra Control I", "Katon Training"]) {
+      await ninja.getByRole("button", { name: new RegExp(`^${name}:`) }).click();
+      await ninja.getByRole("button", { name: /^Buy for/ }).click();
+    }
+    await expect(ninja.getByTestId("pp")).toHaveText("24");
+    await ninja.getByRole("button", { name: /^Fuuton Training:/ }).click();
+    await expect(ninja.getByTestId("cost")).toHaveText("8 PP");
+    await ninja.getByRole("button", { name: /^Body Conditioning:/ }).click();
+    await ninja.getByRole("button", { name: /^Buy for/ }).click();
+    await ninja.getByRole("button", { name: /^Inner Gates:/ }).click();
+    await expect(ninja.getByText("You already own Katon Training.")).toBeVisible();
+    await ninja.getByRole("button", { name: "Undo" }).click();
+    await expect(ninja.getByTestId("pp")).toHaveText("24");
+  });
+});

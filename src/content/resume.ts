@@ -115,7 +115,7 @@ export const ninja = {
   formerly: "Shinobi No Mono",
   status: "Closed testing · v1.1",
   since: "2025-01",
-  url: "https://github.com/SomethingCool15/Shinobi-No-Mono",
+  url: "https://www.byond.com/games/RoninCircuit/YourNinjaChapter",
   stack: ["DM (BYOND)", "JavaScript", "HTML5 Canvas"],
   pitch:
     "A multiplayer, persistent-world ninja RPG I'm building with friends. I own the core systems, the admin tooling and the interface.",

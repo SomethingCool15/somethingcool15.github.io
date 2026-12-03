@@ -23,7 +23,7 @@ test("scrolling and interacting raises no React warnings", async ({ page }) => {
   await page.getByRole("switch", { name: /Overflow the page/ }).click();
   await page.getByRole("button", { name: "Restore everything" }).click();
   await page.keyboard.press("ControlOrMeta+k");
-  await page.getByRole("combobox").fill("experience");
+  await page.getByRole("combobox", { name: "Search commands" }).fill("experience");
   await page.keyboard.press("Enter");
   await page.locator("#experience details summary").first().click();
   await page.waitForTimeout(800);

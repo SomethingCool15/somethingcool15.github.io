@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Most specs run against the static export (npm run build → out/), served locally.
 // dev.*.spec.ts runs against `next dev`, which is the only build that reports hydration mismatches.
+// *.unit.spec.ts are plain unit tests (no browser, no server).
 const PROD = "http://localhost:4321";
 const DEV = "http://localhost:3100";
 
@@ -16,8 +17,9 @@ export default defineConfig({
     { command: "npx next dev -p 3100", url: DEV, reuseExistingServer: !process.env.CI, timeout: 120_000 },
   ],
   projects: [
-    { name: "desktop", testIgnore: /dev\..*\.spec\.ts/, use: { ...devices["Desktop Chrome"], baseURL: PROD } },
-    { name: "mobile", testIgnore: /dev\..*\.spec\.ts/, use: { ...devices["Pixel 7"], baseURL: PROD } },
+    { name: "unit", testMatch: /\.unit\.spec\.ts/ },
+    { name: "desktop", testIgnore: [/dev\..*\.spec\.ts/, /\.unit\.spec\.ts/], use: { ...devices["Desktop Chrome"], baseURL: PROD } },
+    { name: "mobile", testIgnore: [/dev\..*\.spec\.ts/, /\.unit\.spec\.ts/], use: { ...devices["Pixel 7"], baseURL: PROD } },
     { name: "dev", testMatch: /dev\..*\.spec\.ts/, use: { ...devices["Desktop Chrome"], baseURL: DEV } },
   ],
 });

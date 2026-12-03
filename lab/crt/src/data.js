@@ -70,7 +70,7 @@ export const RESUME = {
   ],
   projects: [
     {
-      name: "YOUR NINJA CHAPTER", url: "github.com/SomethingCool15/Shinobi-No-Mono",
+      name: "YOUR NINJA CHAPTER", url: "byond.com/games/RoninCircuit/YourNinjaChapter",
       text: "Multiplayer persistent-world ninja RPG on BYOND, in closed testing (v1.1). Economy, ranks, live-editable admin databook, canvas HUD. 280+ merged PRs.",
     },
     {

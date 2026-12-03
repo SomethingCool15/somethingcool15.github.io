@@ -5,6 +5,7 @@ import BulkCancelViz from "@/components/BulkCancelViz";
 import ShardWaitViz from "@/components/ShardWaitViz";
 import JsonFillViz from "@/components/JsonFillViz";
 import NinjaScene from "@/components/NinjaScene";
+import NinjaPlayground from "@/components/ninja/NinjaPlayground";
 import PageTests from "@/components/PageTests";
 import CommandPalette from "@/components/CommandPalette";
 import Reveal from "@/components/Reveal";
@@ -136,9 +137,10 @@ export default function Home() {
                     {ninja.stats.map((x) => <div key={x.label}><dt>{x.label}</dt><dd>{x.value}</dd></div>)}
                   </dl>
                   <div className={s.tags}>{ninja.stack.map((t) => <span className="tag" key={t}>{t}</span>)}</div>
-                  <a className="btn" href={ninja.url} {...ext}>View on GitHub ↗</a>
+                  <a className="btn" href={ninja.url} {...ext}>Play on BYOND ↗</a>
                 </aside>
               </div>
+              <NinjaPlayground />
             </article>
           </div>
         </section>

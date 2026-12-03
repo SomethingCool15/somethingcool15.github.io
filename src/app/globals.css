@@ -79,6 +79,8 @@ em.serif, .serif { font-family: var(--serif); font-style: italic; font-weight: 4
 .btn:hover { transform: translateY(-2px); border-color: var(--muted); }
 .btn--primary { background: var(--pass); color: #0d0e0c; border-color: var(--pass); }
 .btn--primary:hover { background: #a6efa6; border-color: #a6efa6; }
+.btn:disabled, .btn:disabled:hover { opacity: .38; cursor: not-allowed; transform: none; }
+.btn--primary:disabled:hover { background: var(--pass); border-color: var(--pass); }
 
 kbd {
   font: 500 11.5px/1 var(--mono); color: var(--muted); padding: 4px 6px; border-radius: 6px;
