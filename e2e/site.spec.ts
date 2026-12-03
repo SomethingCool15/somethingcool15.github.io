@@ -118,6 +118,24 @@ test.describe("your ninja chapter playground", () => {
     await expect.poll(() => frames.nth(2).evaluate((f) => f.getBoundingClientRect().height)).toBeLessThan(400);
   });
 
+  test("the technique clip has a play button whenever it is paused", async ({ page }) => {
+    // a tiny local clip stands in for the third-party host (registered last, so it wins over the stub)
+    await page.route(/res\.cloudinary\.com/, (route) => route.fulfill({ status: 200, contentType: "video/webm", path: "e2e/fixtures/clip.webm" }));
+    await page.goto("/");
+    await page.locator("#panel-cards").scrollIntoViewIfNeeded();
+    const card = page.frameLocator("#panel-cards iframe").first();
+    const video = card.locator("video"), play = card.getByRole("button", { name: "Play the technique clip" });
+    await expect(video).toBeAttached();
+    // a browser may block the game's unmuted autoplay; whichever happened, a paused clip shows the button
+    await video.evaluate((v: HTMLVideoElement) => v.pause());
+    await expect(play).toBeVisible();
+    await play.click();
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+    await expect(play).toBeHidden();
+    await video.click(); // the game's own click-to-pause
+    await expect(play).toBeVisible();
+  });
+
   test("the card builder redraws the real card live", async ({ page }) => {
     await page.goto("/");
     const ninja = page.locator("#ninja");

@@ -38,6 +38,41 @@
 		toastEl.textContent = text; toastEl.style.display = "block";
 		clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastEl.style.display = "none"; }, 2600);
 	}
+	// The game opens a card after a click, so its unmuted autoplay is allowed there. On a web page a browser
+	// blocks unmuted autoplay until the visitor interacts, and the game hides the native controls, so nothing
+	// says the clip can play. Each clip gets a play button that shows whenever it is paused.
+	function addPlayButton(box, video) {
+		if (box.querySelector(".tplay")) return;
+		var accent = (window.DATA && window.DATA.accentColor) || "#DDBE0D";
+		var btn = document.createElement("button");
+		btn.type = "button";
+		btn.className = "tplay";
+		btn.setAttribute("aria-label", "Play the technique clip");
+		btn.innerHTML = "<svg width='26' height='26' viewBox='0 0 24 24' aria-hidden='true'><path d='M8 5.5v13l11-6.5z' fill='#fff'/></svg>";
+		btn.style.cssText = "position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;" +
+			"border:2px solid " + accent + ";background:rgba(10,10,12,0.62);display:grid;place-items:center;padding:0 0 0 4px;cursor:pointer;" +
+			"box-shadow:0 0 0 6px rgba(0,0,0,0.25),0 0 22px " + accent + "88;transition:transform .15s ease,background .15s ease;z-index:2";
+		btn.onmouseenter = function () { btn.style.transform = "scale(1.08)"; btn.style.background = "rgba(10,10,12,0.8)"; };
+		btn.onmouseleave = function () { btn.style.transform = ""; btn.style.background = "rgba(10,10,12,0.62)"; };
+		btn.onclick = function (e) { e.stopPropagation(); var p = video.play(); if (p && p.catch) p.catch(function () {}); };
+		function sync() { btn.style.display = video.paused ? "grid" : "none"; }
+		video.addEventListener("play", sync);
+		video.addEventListener("playing", sync);
+		video.addEventListener("pause", sync);
+		box.appendChild(btn);
+		sync();
+		// try what the game does (autoplay with sound); if the browser refuses, the button stays
+		var p = video.play();
+		if (p && p.catch) p.catch(sync);
+	}
+	new MutationObserver(function () {
+		var boxes = document.querySelectorAll(".tvwrap");
+		for (var i = 0; i < boxes.length; i++) {
+			var v = boxes[i].querySelector("video");
+			if (v) addPlayButton(boxes[i], v);
+		}
+	}).observe(document.body, { childList: true, subtree: true });
+
 	window.addEventListener("click", function (e) {
 		var c = document.getElementById("card");
 		if (e.target !== c) return;
