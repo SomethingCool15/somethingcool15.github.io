@@ -1,5 +1,7 @@
 # gustavo tomazelli · portfolio
 
+Live at **https://somethingcool15.github.io**
+
 Next.js (App Router, static export) with hand-written canvas pieces. No UI or animation libraries.
 
 | Piece | What it is |
@@ -18,7 +20,7 @@ All content lives in `src/content/resume.ts`.
 ```bash
 npm install
 npm run dev          # http://localhost:3000
-npm run build        # static site in out/  (host anywhere: Vercel, Netlify, GitHub Pages)
+npm run build        # static site in out/
 npm run test:e2e     # Playwright + axe against out/, desktop and mobile
 ```
 
@@ -29,3 +31,9 @@ cd lab/crt && npm install && npx vite build --base /lab/crt/ --outDir ../../publ
 ```
 
 Every animation pauses off-screen and falls back to a static frame under `prefers-reduced-motion`.
+
+## Deploying
+
+GitHub Pages, via `.github/workflows/ci.yml`. Every push runs lint, build and the full Playwright suite.
+On `main`, the same tested `out/` build is then deployed. If any test fails, nothing is published.
+(Repo setting: **Settings → Pages → Source: GitHub Actions**.)
