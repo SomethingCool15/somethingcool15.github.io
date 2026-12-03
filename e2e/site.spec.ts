@@ -99,8 +99,11 @@ test("the CRT lab is reachable", async ({ page }) => {
 });
 
 test.describe("your ninja chapter playground", () => {
+  type CardData = Record<string, unknown> & { style?: { fx?: string } };
+  // The frame may still be loading the game's scripts, so this returns null until the card has data.
+  // It must not throw: expect.poll retries a wrong value, not an exception.
   const cardData = (frame: import("@playwright/test").Locator) =>
-    frame.evaluate((f: HTMLIFrameElement) => (f.contentWindow as unknown as { DATA: Record<string, unknown> }).DATA);
+    frame.evaluate((f: HTMLIFrameElement) => ((f.contentWindow as unknown as { DATA?: CardData } | null)?.DATA ?? null) as CardData | null);
 
   test("the three real game cards render from the game's own scripts", async ({ page }) => {
     await page.goto("/");
@@ -112,7 +115,7 @@ test.describe("your ninja chapter playground", () => {
       const canvas = panel.frameLocator("iframe").nth(i).locator("canvas#card");
       await expect(canvas).toBeVisible();
       await expect.poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(200);
-      expect((await cardData(frames.nth(i))).name).toBe(name);
+      await expect.poll(async () => (await cardData(frames.nth(i)))?.name).toBe(name);
     }
     // each frame is resized to its card, so nothing is cut off or left empty
     await expect.poll(() => frames.nth(2).evaluate((f) => f.getBoundingClientRect().height)).toBeLessThan(400);
@@ -144,16 +147,16 @@ test.describe("your ninja chapter playground", () => {
     await page.locator("#b-name").fill("Raiton: Portfolio no Jutsu");
     await page.locator("#b-rank").selectOption("A");
     await page.locator("#b-el").selectOption("Raiton");
-    await expect.poll(async () => (await cardData(frame)).name).toBe("Raiton: Portfolio no Jutsu");
-    expect(await cardData(frame)).toMatchObject({ rank: "A", element: "Raiton", accentColor: "#F1C40F" });
+    await expect.poll(async () => (await cardData(frame))?.name).toBe("Raiton: Portfolio no Jutsu");
+    await expect.poll(async () => cardData(frame)).toMatchObject({ rank: "A", element: "Raiton", accentColor: "#F1C40F" });
 
     await page.locator("#b-vid").fill("javascript:alert(1)");
     await expect(ninja.getByText(/only accepts a plain http\(s\) link/)).toBeVisible();
-    await expect.poll(async () => (await cardData(frame)).videoUrl).toBe("");
+    await expect.poll(async () => (await cardData(frame))?.videoUrl).toBe("");
 
     await ninja.getByRole("button", { name: "Perk", exact: true }).click();
     await page.locator("#p-name").fill("Iron Will");
-    await expect.poll(async () => (await cardData(page.locator("#panel-builder iframe"))).name).toBe("Iron Will");
+    await expect.poll(async () => (await cardData(page.locator("#panel-builder iframe")))?.name).toBe("Iron Will");
   });
 
   test("the S-rank Shinobi card unlocks holo, and dropping the grade locks it again", async ({ page }) => {
@@ -163,13 +166,13 @@ test.describe("your ninja chapter playground", () => {
     const frame = page.locator("#panel-card iframe");
     await expect(ninja.getByTestId("grade")).toHaveText("S");
     await expect(ninja.getByRole("button", { name: "Holo sheen" })).toHaveAttribute("aria-pressed", "true");
-    await expect.poll(async () => ((await cardData(frame)).style as { fx: string }).fx).toBe("holo");
+    await expect.poll(async () => (await cardData(frame))?.style?.fx).toBe("holo");
 
     await ninja.getByRole("button", { name: "Jounin", exact: true }).click();
     await expect(ninja.getByTestId("grade")).toHaveText("B+");
     await expect(ninja.getByRole("button", { name: /Holo sheen/ })).toBeDisabled();
-    await expect.poll(async () => ((await cardData(frame)).style as { fx: string }).fx).toBe("glint");
-    expect((await cardData(frame)).grade).toBe("B+");
+    await expect.poll(async () => (await cardData(frame))?.style?.fx).toBe("glint");
+    await expect.poll(async () => (await cardData(frame))?.grade).toBe("B+");
   });
 
   test("stat buttons respect both of the game's caps", async ({ page }) => {
