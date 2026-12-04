@@ -5,8 +5,28 @@
 	var RENDER = window.CARD_RENDER;           // "renderTechniqueCard" | "renderPerkCard" | "renderCard"
 	function rerender() { try { window[RENDER](); } catch (e) { console.error(e); } }
 
+	// In the game one card is open at a time, in its own window. A page holds several, and their effect loops
+	// (requestAnimationFrame) keep running when a card is scrolled away or its tab is hidden. The page tells each
+	// frame whether it can be seen; while it can't, the next frame of every loop is held, which pauses it, and is
+	// run again when the card comes back. The game's scripts are unchanged: they call requestAnimationFrame as usual.
+	var paused = false, held = [];
+	var nativeRaf = window.requestAnimationFrame.bind(window), nativeCaf = window.cancelAnimationFrame.bind(window);
+	window.requestAnimationFrame = function (cb) {
+		if (!paused) return nativeRaf(cb);
+		held.push(cb);
+		return -held.length; // a negative id marks a held callback
+	};
+	window.cancelAnimationFrame = function (id) { if (id < 0) held[-id - 1] = null; else nativeCaf(id); };
+	function setVisible(visible) {
+		if (paused === !visible) return;
+		paused = !visible;
+		if (!paused) { var run = held; held = []; run.forEach(function (cb) { if (cb) nativeRaf(cb); }); }
+	}
+
 	window.addEventListener("message", function (e) {
-		if (e.origin !== location.origin || !e.data || e.data.type !== "card:data") return;
+		if (e.origin !== location.origin || !e.data) return;
+		if (e.data.type === "card:visible") { setVisible(!!e.data.visible); return; }
+		if (e.data.type !== "card:data") return;
 		window.DATA = e.data.data;
 		if (e.data.urls) for (var k in e.data.urls) window[k] = e.data.urls[k];
 		rerender();
@@ -16,9 +36,13 @@
 	var last = "";
 	function report() {
 		var c = document.getElementById("card");
-		if (c) {
+		// Only once the card has drawn: the game's render sets the canvas size after its font and images load.
+		// Before that the canvas is the browser's default 150px, and reporting it would collapse the frame.
+		if (c && c.style.height) {
 			// the body's own height is the card's (plus the Shinobi card's tilt margin); the document's would never shrink below the frame
 			var h = Math.ceil(document.body.getBoundingClientRect().height);
+			// A frame in a hidden tab is not rendered and measures 0: that is not the card's size, so say nothing.
+			if (h < 50) { requestAnimationFrame(report); return; }
 			var size = c.offsetWidth + "x" + h;
 			if (size !== last) { last = size; parent.postMessage({ type: "card:size", id: window.name, w: c.offsetWidth, h: h }, location.origin); }
 		}

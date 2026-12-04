@@ -144,8 +144,11 @@ export default function CardBuilder() {
       </div>
 
       <div className={s.builderCard}>
-        <GameCard kind={mode} data={data} title={`Live ${mode} card: ${data.name}`} key={mode} />
+        {/* the note sits above the card: nothing below it moves when the card changes size */}
         <p className={s.cardNote}>Redrawn from the data on every edit, the way the game’s builders preview a card.</p>
+        <div className={s.builderCardBox}>
+          <GameCard kind={mode} data={data} title={`Live ${mode} card: ${data.name}`} key={mode} />
+        </div>
       </div>
     </div>
   );

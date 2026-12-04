@@ -121,6 +121,42 @@ test.describe("your ninja chapter playground", () => {
     await expect.poll(() => frames.nth(2).evaluate((f) => f.getBoundingClientRect().height)).toBeLessThan(400);
   });
 
+  test("card frames keep their size through tab switches (no layout shift)", async ({ page }) => {
+    await page.goto("/");
+    const ninja = page.locator("#ninja");
+    const boxes = page.locator("#panel-cards iframe");
+    await boxes.first().scrollIntoViewIfNeeded();
+    const heights = () => boxes.evaluateAll((fs) => fs.map((f) => Math.round(f.parentElement!.getBoundingClientRect().height)));
+    await expect.poll(async () => (await heights()).every((h) => h > 200)).toBe(true);
+    const before = await heights();
+    await ninja.getByRole("tab", { name: /Perk tree/ }).click();
+    await page.waitForTimeout(800); // long enough for a hidden frame to (wrongly) report a size
+    await ninja.getByRole("tab", { name: /The real cards/ }).click();
+    expect(await heights()).toEqual(before);          // straight away...
+    await page.waitForTimeout(1500);
+    expect(await heights()).toEqual(before);          // ...and after the cards have resumed
+  });
+
+  test("a card's animation pauses while it can't be seen, and resumes", async ({ page }) => {
+    await page.goto("/");
+    const shinobi = page.locator("#panel-cards iframe").nth(1);
+    const motion = () => shinobi.evaluate(async (f: HTMLIFrameElement) => {
+      // -1 until the lazily loaded frame has drawn its card: a poll retries a value, never an exception
+      const c = f.contentDocument?.getElementById("card") as HTMLCanvasElement | null;
+      if (!c || !c.style.height) return -1;
+      const grab = () => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      const a = grab(); await new Promise((r) => setTimeout(r, 500)); const b = grab();
+      let diff = 0; for (let i = 0; i < a.length; i += 16) diff += Math.abs(a[i] - b[i]);
+      return diff;
+    });
+    await shinobi.scrollIntoViewIfNeeded();
+    await expect.poll(motion).toBeGreaterThan(0);           // the holo card animates on screen
+    await page.locator("#toolkit").scrollIntoViewIfNeeded();
+    await expect.poll(motion).toBe(0);                      // frozen off screen: no CPU spent on it
+    await shinobi.scrollIntoViewIfNeeded();
+    await expect.poll(motion).toBeGreaterThan(0);           // and it carries on when it's back
+  });
+
   test("the technique clip has a play button whenever it is paused", async ({ page }) => {
     // a tiny local clip stands in for the third-party host (registered last, so it wins over the stub)
     await page.route(/res\.cloudinary\.com/, (route) => route.fulfill({ status: 200, contentType: "video/webm", path: "e2e/fixtures/clip.webm" }));

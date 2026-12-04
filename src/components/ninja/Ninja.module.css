@@ -167,9 +167,13 @@
 .tagBtn:hover { border-color: var(--pass); color: var(--pass); }
 .json summary { cursor: pointer; font: 500 13px var(--mono); color: var(--pass); padding: 6px 0; }
 .json pre { margin: 8px 0 0; max-height: 280px; overflow: auto; padding: 12px; border-radius: 10px; background: #0a0b09; border: 1px solid var(--line); font: 12px/1.5 var(--mono); color: var(--muted); }
+.builderCardBox { width: 100%; display: grid; justify-items: center; }
 @media (max-width: 1000px) {
   .builder { grid-template-columns: minmax(0, 1fr); }
   .builderCard { position: static; order: -1; }
+  /* On narrow screens the card sits above the form in a box of fixed height, so the field
+     you are typing in never moves when the card grows or shrinks. */
+  .builderCardBox { height: min(62vh, 600px); overflow-y: auto; overscroll-behavior: contain; align-content: start; border-radius: 12px; border: 1px solid var(--line); background: #0b0a0d; }
   .sixFields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 520px) { .threeFields { grid-template-columns: minmax(0, 1fr); } }

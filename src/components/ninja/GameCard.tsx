@@ -5,7 +5,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 export type GameCardKind = "technique" | "perk" | "shinobi";
-const START_H: Record<GameCardKind, number> = { technique: 820, perk: 350, shinobi: 450 };
+// The exact heights of the example cards, so a frame never changes size when its card arrives (no layout shift).
+const START_H: Record<GameCardKind, number> = { technique: 814, perk: 344, shinobi: 448 };
 const WIDTH: Record<GameCardKind, number> = { technique: 460, perk: 380, shinobi: 362 };
 
 type Props = {
@@ -25,10 +26,22 @@ export default function GameCard({ kind, data, urls, title }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
 
-  // the card has a fixed width (as in the game); on a narrow screen the whole frame is scaled down to fit
+  // The card has a fixed width (as in the game); on a narrow screen the whole frame is scaled down to fit.
+  // Two layout-shift traps: a hidden tab has width 0 (that is not a size to scale to, so it is ignored and the
+  // frame keeps its size), and React would apply a new scale a frame late, so the observer also sets it on the
+  // elements straight away, before the browser paints.
+  const hRef = useRef(h);
+  useEffect(() => { hRef.current = h; }, [h]);
   useEffect(() => {
     const el = box.current; if (!el) return;
-    const ro = new ResizeObserver(() => setScale(Math.min(1, el.clientWidth / WIDTH[kind])));
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth;
+      if (!w) return;
+      const sc = Math.min(1, w / WIDTH[kind]);
+      el.style.height = `${hRef.current * sc}px`;
+      if (frame.current) frame.current.style.transform = `scale(${sc})`;
+      setScale(sc);
+    });
     ro.observe(el); return () => ro.disconnect();
   }, [kind]);
 
@@ -36,11 +49,24 @@ export default function GameCard({ kind, data, urls, title }: Props) {
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.data?.type !== "card:size" || e.data.id !== id) return;
-      setH(Math.max(120, Math.ceil(e.data.h)));
+      // a hidden frame can't measure its card; a size that small is never a real card, so keep the last one
+      if (e.data.h >= 50) setH(Math.ceil(e.data.h));
     };
     addEventListener("message", onMsg);
     return () => removeEventListener("message", onMsg);
   }, [id]);
+
+  // Pause the card's animations whenever it can't be seen (scrolled away, or in a hidden tab): the bridge holds
+  // its animation frames. Without this, every card that has ever been shown keeps the CPU busy.
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { rootMargin: "120px" });
+    io.observe(el); return () => io.disconnect();
+  }, []);
+  useEffect(() => {
+    if (ready) frame.current?.contentWindow?.postMessage({ type: "card:visible", visible }, location.origin);
+  }, [visible, ready]);
 
   // send new data whenever it changes (debounced a little, like the game's builders)
   const json = data === undefined ? "" : JSON.stringify(data);
