@@ -7,6 +7,7 @@ import JsonFillViz from "@/components/JsonFillViz";
 import NinjaScene from "@/components/NinjaScene";
 import NinjaPlayground from "@/components/ninja/NinjaPlayground";
 import PageTests from "@/components/PageTests";
+import GameTests from "@/components/GameTests";
 import CommandPalette from "@/components/CommandPalette";
 import Reveal from "@/components/Reveal";
 import s from "./page.module.css";
@@ -142,6 +143,7 @@ export default function Home() {
               </div>
               <NinjaPlayground />
             </article>
+            <GameTests />
           </div>
         </section>
 

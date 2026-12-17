@@ -76,10 +76,58 @@ test.describe("command palette", () => {
     await expect(page.locator("#ninja")).toBeInViewport();
   });
 
+  test("runs the game's tests window from the keyboard", async ({ page, isMobile }) => {
+    test.skip(!!isMobile, "keyboard shortcut");
+    await page.goto("/");
+    await page.keyboard.press("ControlOrMeta+k");
+    const dialog = page.getByRole("dialog", { name: "Command palette" });
+    await dialog.getByRole("combobox").fill("game's tests");
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(page.locator("#game-tests")).toBeInViewport();
+    await expect(page.locator("#game-tests").getByText(/^41 tests, 519 checks: 519 passed, 0 failed/)).toBeVisible({ timeout: 15_000 });
+  });
+
   test("opens from the nav button on touch devices", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: /open command palette/ }).click();
     await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
+  });
+});
+
+test.describe("the game's tests window", () => {
+  const SUMMARY = (passed: number, failed: number) => new RegExp(`^41 tests, 519 checks: ${passed} passed, ${failed} failed`);
+
+  test("replays the recorded run, catches a broken rule and restores it", async ({ page }) => {
+    await page.goto("/");
+    const win = page.locator("#game-tests");
+    await win.scrollIntoViewIfNeeded();
+    await expect(win.getByText(SUMMARY(519, 0))).toBeVisible({ timeout: 15_000 });
+    await expect(win.getByText("All checks passed.")).toBeVisible();
+
+    await win.getByRole("switch", { name: /Unseal the tongue/ }).click();
+    await expect(win.getByText(SUMMARY(512, 7))).toBeVisible({ timeout: 15_000 });
+    await expect(win.getByText("FAIL fuuin_seals: a sealed word in quotes stops a roleplay post")).toBeVisible();
+    await expect(win.getByRole("switch", { name: /Unseal the tongue/ })).toHaveAttribute("aria-checked", "true");
+
+    // one break at a time: picking another one lets the first go
+    await win.getByRole("switch", { name: /Uncap the action log/ }).click();
+    await expect(win.getByText(SUMMARY(517, 2))).toBeVisible({ timeout: 15_000 });
+    await expect(win.getByRole("switch", { name: /Unseal the tongue/ })).toHaveAttribute("aria-checked", "false");
+    await expect(win.getByText(/^FAIL action_log_cap:/).first()).toBeVisible();
+
+    await win.getByRole("button", { name: "Restore the code" }).click();
+    await expect(win.getByText(SUMMARY(519, 0))).toBeVisible({ timeout: 15_000 });
+    await expect(win.getByText(/^FAIL /)).toHaveCount(0);
+  });
+
+  test("the log keeps its size while rows stream in (no layout shift)", async ({ page }) => {
+    await page.goto("/");
+    const log = page.locator("#game-tests").getByRole("group", { name: "Test results of the game" });
+    await log.scrollIntoViewIfNeeded();
+    const before = await log.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    await expect(page.locator("#game-tests").getByText(SUMMARY(519, 0))).toBeVisible({ timeout: 15_000 });
+    expect(await log.evaluate((el) => Math.round(el.getBoundingClientRect().height))).toBe(before);
   });
 });
 
@@ -89,6 +137,12 @@ test.describe("reduced motion", () => {
     await page.goto("/");
     await page.locator("#tests").scrollIntoViewIfNeeded();
     await expect(page.getByText(/^10 passed/)).toBeVisible({ timeout: 10_000 });
+  });
+
+  test("the game's tests window shows the whole run at once", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("#game-tests").scrollIntoViewIfNeeded();
+    await expect(page.locator("#game-tests").getByText(/^41 tests, 519 checks: 519 passed, 0 failed/)).toBeVisible({ timeout: 5_000 });
   });
 });
 
